@@ -3,10 +3,13 @@ import Chat from "@/assets/svg/chat.svg";
 import GroupIcon from "@/assets/svg/groupIcon.svg";
 
 import { RootState } from "@/store";
+import { selectNewRequestCount } from "@/store/private";
+import { Image } from "expo-image";
 import { Tabs } from "expo-router";
-import { UserCircle } from "lucide-react-native";
-import React, { memo } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { UserCircle, UserRound } from "lucide-react-native";
+import React, { memo, useState } from "react";
+import { ColorValue, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 
 type LucideIcon = React.ComponentType<{
@@ -23,7 +26,7 @@ const TabIcon = memo(function TabIcon({
   focused,
 }: {
   icon: LucideIcon;
-  color: string;
+  color: ColorValue;
   focused: boolean;
 }) {
   return (
@@ -32,7 +35,7 @@ const TabIcon = memo(function TabIcon({
         size={22}
         width={22}
         height={22}
-        color={color}
+        color={color as string}
         strokeWidth={focused ? 2.5 : 1.8}
       />
     </View>
@@ -46,7 +49,7 @@ const BadgeIcon = memo(function BadgeIcon({
   badgeCount,
 }: {
   icon: LucideIcon;
-  color: string;
+  color: ColorValue;
   focused: boolean;
   badgeCount: number;
 }) {
@@ -57,7 +60,7 @@ const BadgeIcon = memo(function BadgeIcon({
           size={22}
           width={22}
           height={22}
-          color={color}
+          color={color as string}
           strokeWidth={focused ? 2.5 : 1.8}
         />
       </View>
@@ -76,14 +79,16 @@ const ProfileTabIcon = memo(function ProfileTabIcon({
   color,
   focused,
 }: {
-  color: string;
+  color: ColorValue;
   focused: boolean;
 }) {
   const profileImage = useSelector(
     (state: RootState) => state.teacher.profileImage,
   );
+  const [erroredUrl, setErroredUrl] = useState<string | null>(null);
+  const imageError = erroredUrl === profileImage;
 
-  if (profileImage) {
+  if (profileImage && !imageError) {
     return (
       <View
         style={[
@@ -94,7 +99,9 @@ const ProfileTabIcon = memo(function ProfileTabIcon({
         <Image
           source={{ uri: profileImage }}
           style={styles.profileImage}
-          resizeMode="cover"
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          onError={() => setErroredUrl(profileImage)}
         />
       </View>
     );
@@ -102,26 +109,45 @@ const ProfileTabIcon = memo(function ProfileTabIcon({
 
   return (
     <View style={[styles.tabIconWrap, focused && styles.tabIconWrapActive]}>
-      <UserCircle size={22} color={color} strokeWidth={focused ? 2.5 : 1.8} />
+      <UserCircle
+        size={22}
+        color={color as string}
+        strokeWidth={focused ? 2.5 : 1.8}
+      />
     </View>
   );
 });
 
 export default function TabLayout() {
+  const { bottom } = useSafeAreaInsets();
   const communityBadge = useSelector(
     (state: RootState) => state.navigation.communityBadgeCount,
   );
+  const privateBadge = useSelector(selectNewRequestCount);
 
   return (
     <Tabs
+      screenListeners={({ navigation }) => ({
+        tabPress: (e) => {
+          if (navigation.isFocused()) e.preventDefault();
+        },
+      })}
       screenOptions={{
         headerShown: false,
+        animation: "none",
         tabBarShowLabel: true,
         tabBarActiveTintColor: "#D18C2D",
         tabBarInactiveTintColor: "#7F8081",
         tabBarLabelStyle: styles.tabLabel,
-        tabBarStyle: styles.tabBar,
+        tabBarStyle: [
+          styles.tabBar,
+          { height: 68 + bottom, paddingBottom: bottom },
+        ],
         tabBarItemStyle: styles.tabItem,
+
+        tabBarButton: (props) => (
+          <Pressable {...(props as any)} android_ripple={null} />
+        ),
       }}
     >
       <Tabs.Screen
@@ -158,10 +184,19 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="private"
-        options={{ href: null }}
+        options={{
+          title: "فردى",
+          tabBarIcon: ({ color, focused }) => (
+            <BadgeIcon
+              icon={UserRound}
+              color={color}
+              focused={focused}
+              badgeCount={privateBadge}
+            />
+          ),
+        }}
       />
-
-<Tabs.Screen
+      <Tabs.Screen
         name="index"
         options={{
           title: "الجدول",
@@ -178,10 +213,8 @@ const styles = StyleSheet.create({
   tabBar: {
     position: "absolute",
     bottom: 0,
-    // bottom: Platform.OS === "ios" ? 28 : 20,
     left: 20,
     right: 20,
-    // borderRadius: 32,
     backgroundColor: "#ffffff",
     height: 68,
     borderTopWidth: 1,
@@ -194,10 +227,7 @@ const styles = StyleSheet.create({
     paddingBottom: 0,
     paddingTop: 0,
   },
-  tabItem: {
-    paddingTop: 6,
-    paddingBottom: 6,
-  },
+  tabItem: { paddingTop: 6, paddingBottom: 6 },
   tabLabel: {
     fontSize: 10,
     fontWeight: "600",
@@ -211,10 +241,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  tabIconWrapActive: {
-    backgroundColor: "#FCF0E0",
-    borderRadius: 18,
-  },
+  tabIconWrapActive: { backgroundColor: "#FCF0E0", borderRadius: 18 },
   profileImageWrap: {
     width: 32,
     height: 32,
@@ -223,16 +250,9 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: "transparent",
   },
-  profileImageWrapFocused: {
-    borderColor: "#D18C2D",
-  },
-  profileImage: {
-    width: "100%",
-    height: "100%",
-  },
-  badgeContainer: {
-    position: "relative",
-  },
+  profileImageWrapFocused: { borderColor: "#D18C2D" },
+  profileImage: { width: "100%", height: "100%" },
+  badgeContainer: { position: "relative" },
   badge: {
     position: "absolute",
     top: -2,
@@ -247,9 +267,5 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: "#fff",
   },
-  badgeText: {
-    color: "#fff",
-    fontSize: 9,
-    fontWeight: "800",
-  },
+  badgeText: { color: "#fff", fontSize: 9, fontWeight: "800" },
 });

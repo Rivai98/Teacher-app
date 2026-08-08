@@ -3,5 +3,11 @@
     "source.fixAll": "explicit",
     "source.organizeImports": "explicit",
     "source.sortMembers": "explicit"
+  },
+  "workbench.colorCustomizations": {
+    "titleBar.activeBackground": "#dae44e",
+    "titleBar.activeForeground": "#000000",
+    "titleBar.inactiveBackground": "#dae44e",
+    "titleBar.inactiveForeground": "#00000090"
   }
 }

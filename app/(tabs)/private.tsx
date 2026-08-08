@@ -1,91 +1,195 @@
+import { LogSession } from "@/components/PrivateLog/Types";
 import { ScreenHeader } from "@/components/Ui/screen-header";
 import { Colors } from "@/constants/colors";
-import { PrivateAvailability } from "@/screens/PrivateAvailability";
+import { useAppDispatch, useAppSelector } from "@/hooks/store-hooks";
 import { PrivateDashboard } from "@/screens/PrivateDashboard";
 import { PrivateLog } from "@/screens/PrivateLog";
-import { PrivateSettings } from "@/screens/PrivateSettings";
+import {
+  acceptPrivateBooking,
+  fetchPrivateBookings,
+  rejectPrivateBooking,
+  type PrivateSessionBooking,
+} from "@/store/private";
+import { useFocusEffect } from "expo-router";
 import { User } from "lucide-react-native";
-import React, { useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-type TabId = "dashboard" | "availability" | "log" | "settings";
+type TabId = "requests" | "log";
 
 const TABS: { id: TabId; label: string }[] = [
-  { id: "dashboard", label: "الرئيسية" },
-  { id: "availability", label: "الأوقات" },
+  { id: "requests", label: "الطلبات" },
   { id: "log", label: "السجل" },
-  { id: "settings", label: "الإعدادات" },
 ];
 
 export default function PrivateScreen() {
-  const [activeTab, setActiveTab] = useState<TabId>("dashboard");
+  const dispatch = useAppDispatch();
+  const [activeTab, setActiveTab] = useState<TabId>("requests");
+  const { requests, isLoading, isRefreshing, actionLoadingId } = useAppSelector(
+    (state) => state.private,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      dispatch(fetchPrivateBookings());
+    }, [dispatch]),
+  );
+
+  const onRefresh = useCallback(() => {
+    dispatch(fetchPrivateBookings({ refresh: true }));
+  }, [dispatch]);
+
+  const onAccept = useCallback(
+    async (booking: PrivateSessionBooking) => {
+      try {
+        await dispatch(acceptPrivateBooking(booking)).unwrap();
+        dispatch(fetchPrivateBookings({ refresh: true }));
+      } catch {}
+    },
+    [dispatch],
+  );
+
+  const onReject = useCallback(
+    async (booking: PrivateSessionBooking) => {
+      try {
+        await dispatch(rejectPrivateBooking(booking)).unwrap();
+        dispatch(fetchPrivateBookings({ refresh: true }));
+      } catch {}
+    },
+    [dispatch],
+  );
+
+  const newCount = requests.new.length;
+
+  const logSessions = useMemo<LogSession[]>(
+    () => [
+      ...requests.accepted.map((b) => ({
+        id: b.id,
+        student: b.studentName,
+        subject: b.subject,
+        date: b.date,
+        time: b.time,
+        status: "approved" as const,
+        price: b.duration,
+      })),
+      ...requests.cancelled.map((b) => ({
+        id: b.id,
+        student: b.studentName,
+        subject: b.subject,
+        date: b.date,
+        time: b.time,
+        status: "cancelled" as const,
+        price: b.duration,
+      })),
+    ],
+    [requests.accepted, requests.cancelled],
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScreenHeader title="الحصص الفردية" icon={User} />
 
-      {/* Internal Tab Bar */}
-      <View style={styles.tabBarWrap}>
+      <View style={styles.tabsWrap}>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id;
+          const showBadge = tab.id === "requests" && newCount > 0;
           return (
-            <TouchableOpacity
+            <Pressable
               key={tab.id}
-              style={[styles.tabItem, isActive && styles.tabItemActive]}
+              style={[styles.tabPill, isActive && styles.tabPillActive]}
               onPress={() => setActiveTab(tab.id)}
-              activeOpacity={0.8}
             >
-              <Text
-                style={[styles.tabLabel, isActive && styles.tabLabelActive]}
-              >
+              <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
                 {tab.label}
               </Text>
-            </TouchableOpacity>
+              {showBadge && (
+                <View style={[styles.badge, isActive && styles.badgeActive]}>
+                  <Text
+                    style={[
+                      styles.badgeText,
+                      isActive && styles.badgeTextActive,
+                    ]}
+                  >
+                    {newCount > 9 ? "9+" : newCount}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
           );
         })}
       </View>
 
-      {/* Screen Content */}
-      <View style={styles.content}>
-        {activeTab === "dashboard" && <PrivateDashboard />}
-        {activeTab === "availability" && <PrivateAvailability />}
-        {activeTab === "log" && <PrivateLog />}
-        {activeTab === "settings" && <PrivateSettings />}
-      </View>
+      {activeTab === "requests" && (
+        <PrivateDashboard
+          requests={requests.new}
+          isLoading={isLoading}
+          isRefreshing={isRefreshing}
+          actionLoadingId={actionLoadingId}
+          onAccept={onAccept}
+          onReject={onReject}
+          onRefresh={onRefresh}
+        />
+      )}
+      {activeTab === "log" && <PrivateLog sessions={logSessions} />}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  tabBarWrap: {
+  tabsWrap: {
+    width: "100%",
     flexDirection: "row-reverse",
-    backgroundColor: Colors.surfaceAlt,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    borderRadius: 50,
-    borderColor: "#D9D9D9",
-    borderWidth: 1,
-    padding: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
   },
-  tabItem: {
+  tabPill: {
     flex: 1,
-    paddingVertical: 8,
+    flexDirection: "row-reverse",
     alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    textAlign: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 50,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.surfaceAlt,
   },
-  tabItemActive: {
-    backgroundColor: Colors.primary,
+  tabPillActive: {
+    backgroundColor: "#D18C2D",
+    borderColor: "#D18C2D",
   },
-  tabLabel: {
-    fontSize: 14,
-    fontFamily: "Alex_400",
-    color: Colors.textSecondary,
-  },
-  tabLabelActive: {
+  tabText: {
+    fontSize: 13,
     fontFamily: "Alex_600",
-    color: "#fff",
+    color: Colors.textMuted,
+    writingDirection: "rtl",
+    textAlign: "center",
   },
-  content: { flex: 1 },
+  tabTextActive: {
+    color: "#fff",
+    fontFamily: "Alex_700",
+  },
+  badge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Colors.borderLight,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  badgeActive: { backgroundColor: "rgba(255,255,255,0.25)" },
+  badgeText: {
+    fontSize: 11,
+    fontFamily: "Alex_700",
+    color: Colors.textMuted,
+  },
+  badgeTextActive: { color: "#fff" },
 });

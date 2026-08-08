@@ -1,102 +1,42 @@
 import { RequestCard } from "@/components/PrivateDashboard/RequestCard";
-import { SectionHeader } from "@/components/PrivateDashboard/SectionHeader";
-import {
-  PendingRequest,
-  StatItem,
-  UpcomingSession,
-} from "@/components/PrivateDashboard/Types";
-import { UpcomingCard } from "@/components/PrivateDashboard/UpcomingCard";
+import type { PrivateSessionBooking } from "@/components/PrivateDashboard/Types";
 import { Colors } from "@/constants/colors";
-import { BookOpen, Clock, DollarSign, Users } from "lucide-react-native";
-import React, { useState } from "react";
+import EmptyLogIcon from "@/assets/svg/EmptyLog.svg";
+import React from "react";
 import {
+  ActivityIndicator,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
-  useWindowDimensions,
 } from "react-native";
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
+type PrivateDashboardProps = {
+  requests: PrivateSessionBooking[];
+  isLoading: boolean;
+  isRefreshing: boolean;
+  actionLoadingId: string | null;
+  onAccept: (booking: PrivateSessionBooking) => void | Promise<void>;
+  onReject: (booking: PrivateSessionBooking) => void | Promise<void>;
+  onRefresh: () => void;
+};
 
-const STATS: StatItem[] = [
-  {
-    label: "الأرباح",
-    value: "١,٢٥٠",
-    unit: "ريال",
-    color: Colors.success,
-    icon: DollarSign,
-  },
-  { label: "الطلاب", value: "١٢", unit: "", color: Colors.info, icon: Users },
-  {
-    label: "قادمة",
-    value: "٣",
-    unit: "",
-    color: Colors.purple,
-    icon: BookOpen,
-  },
-  { label: "طلبات", value: "٢", unit: "", color: Colors.warning, icon: Clock },
-];
-
-const INITIAL_REQUESTS: PendingRequest[] = [
-  {
-    id: "1",
-    student: "ريم العتيبي",
-    subject: "الجبر",
-    date: "السبت، ٨ مارس",
-    time: "10:00",
-    price: "٢٥٠ ",
-  },
-  {
-    id: "2",
-    student: "خالد السبيعي",
-    subject: "حساب التفاضل",
-    date: "الأحد، ٩ مارس",
-    time: "14:00",
-    price: "٢٥٠ ",
-  },
-];
-
-const UPCOMING: UpcomingSession[] = [
-  {
-    id: "1",
-    student: "سارة أحمد",
-    subject: "الجبر المتقدم",
-    date: "اليوم",
-    time: "10:00 - 10:45",
-    isToday: true,
-  },
-  {
-    id: "2",
-    student: "نورة سعد",
-    subject: "الإحصاء التطبيقي",
-    date: "غداً",
-    time: "11:00 - 11:45",
-    isToday: false,
-  },
-  {
-    id: "3",
-    student: "عمر خالد",
-    subject: "حساب التفاضل",
-    date: "الاثنين",
-    time: "14:30 - 15:15",
-    isToday: false,
-  },
-];
-
-// ─── Main Component ───────────────────────────────────────────────────────────
-
-export function PrivateDashboard() {
-  const { width: screenW } = useWindowDimensions();
-  const cardWidth = Math.floor((screenW - 32 - 12) / 2);
-  const [requests, setRequests] = useState(INITIAL_REQUESTS);
-
-  function handleAccept(id: string) {
-    setRequests((prev) => prev.filter((r) => r.id !== id));
-  }
-
-  function handleReject(id: string) {
-    setRequests((prev) => prev.filter((r) => r.id !== id));
+export function PrivateDashboard({
+  requests,
+  isLoading,
+  isRefreshing,
+  actionLoadingId,
+  onAccept,
+  onReject,
+  onRefresh,
+}: PrivateDashboardProps) {
+  if (isLoading && requests.length === 0) {
+    return (
+      <View style={styles.loadingState}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+      </View>
+    );
   }
 
   return (
@@ -104,38 +44,33 @@ export function PrivateDashboard() {
       style={styles.scroll}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={onRefresh}
+          tintColor={Colors.primary}
+          colors={[Colors.primary]}
+        />
+      }
     >
-      {/* Stats 2-column grid */}
-      {/* <View style={styles.statsGrid}>
-        {STATS.map((s) => (
-          <StatCard key={s.label} item={s} width={cardWidth} />
-        ))}
-      </View> */}
-
-      {/* Pending Requests */}
-      {requests.length > 0 && (
-        <View style={styles.section}>
-          <SectionHeader title="طلبات معلقة" badge={requests.length} />
-          {requests.map((r) => (
-            <RequestCard
-              key={r.id}
-              item={r}
-              onAccept={handleAccept}
-              onReject={handleReject}
-            />
-          ))}
-        </View>
-      )}
-
-      {/* Upcoming Sessions */}
       <View style={styles.section}>
-        <SectionHeader title="الجلسات القادمة" />
-        {UPCOMING.length > 0 ? (
-          UPCOMING.map((s) => <UpcomingCard key={s.id} item={s} />)
+        {requests.length > 0 ? (
+          requests.map((request) => (
+            <RequestCard
+              key={request.id}
+              item={request}
+              isBusy={actionLoadingId === request.id}
+              onAccept={onAccept}
+              onReject={onReject}
+            />
+          ))
         ) : (
           <View style={styles.emptyState}>
-            <BookOpen size={40} color={Colors.textTertiary} />
-            <Text style={styles.emptyText}>لا توجد جلسات قادمة</Text>
+            <EmptyLogIcon width={120} height={130} />
+            <Text style={styles.emptyText}>لا توجد طلبات حصص فردية حالياً</Text>
+            <Text style={styles.emptyHint}>
+              ستظهر هنا طلبات الحصص الفردية الجديدة عند وصولها
+            </Text>
           </View>
         )}
       </View>
@@ -145,24 +80,35 @@ export function PrivateDashboard() {
   );
 }
 
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { paddingTop: 16 },
-  statsGrid: {
-    flexDirection: "row-reverse",
-    flexWrap: "wrap",
-    paddingHorizontal: 16,
-    gap: 12,
-    paddingBottom: 4,
+  section: { paddingHorizontal: 16, marginTop: 20 },
+  loadingState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  section: { paddingHorizontal: 16, marginTop: 24, gap: 20 },
-  emptyState: { alignItems: "center", paddingVertical: 40, gap: 12 },
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 52,
+    paddingBottom: 40,
+    gap: 10,
+  },
   emptyText: {
-    fontSize: 14,
+    fontSize: 16,
+    fontFamily: "Alex_700",
+    color: Colors.textMuted,
+    textAlign: "center",
+    writingDirection: "rtl",
+  },
+  emptyHint: {
+    fontSize: 13,
     fontFamily: "Alex_400",
-    color: Colors.textTertiary,
+    color: Colors.textSecondary,
+    textAlign: "center",
+    writingDirection: "rtl",
   },
   footer: { height: 100 },
 });

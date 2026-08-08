@@ -5,6 +5,7 @@ import { sessionsReducer } from './sessions';
 import { navigationReducer } from './navigation';
 import { teacherReducer } from './teacher';
 import { alertReducer } from './alert';
+import { privateReducer } from './private';
 
 export const store = configureStore({
   reducer: {
@@ -14,7 +15,12 @@ export const store = configureStore({
     sessions: sessionsReducer,
     alert: alertReducer,
     community: communityReducer,
+    private: privateReducer,
   },
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      serializableCheck: { warnAfter: 128 },
+    }),
 });
 
 export type RootState = ReturnType<typeof store.getState>;

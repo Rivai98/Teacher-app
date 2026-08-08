@@ -3,9 +3,12 @@ import { EditProfileSheet } from "@/components/Ui/edit-profile-sheet";
 import { ScreenHeader } from "@/components/Ui/screen-header";
 import { Colors } from "@/constants/colors";
 import { useAuth } from "@/hooks/use-auth";
+import { normalizeError } from "@/services/api";
+import { sendTestPushNotification } from "@/services/pushNotificationsService";
 import { fetchProfile } from "@/store/teacher";
 import { useRouter } from "expo-router";
 import {
+  BellRing,
   BookOpen,
   CalendarClock,
   Lightbulb,
@@ -15,7 +18,7 @@ import {
   User,
   UserCircle,
   UserCog,
-  Video
+  Video,
 } from "lucide-react-native";
 import { Path, Svg } from "react-native-svg";
 
@@ -101,6 +104,12 @@ export default function ProfileScreen() {
   const router = useRouter();
   const [accountSheetVisible, setAccountSheetVisible] = useState(false);
   const [editSheetVisible, setEditSheetVisible] = useState(false);
+  const [isSendingTestPush, setIsSendingTestPush] = useState(false);
+  const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [teacher.profileImage]);
 
   useEffect(() => {
     dispatch(fetchProfile());
@@ -122,6 +131,29 @@ export default function ProfileScreen() {
       { text: "تسجيل الخروج", style: "destructive", onPress: logout },
     ]);
   }, [logout]);
+
+  const handleSendTestPush = useCallback(async () => {
+    if (isSendingTestPush) return;
+
+    try {
+      setIsSendingTestPush(true);
+      const result = await sendTestPushNotification();
+      const deviceCount = result.data?.device_count ?? 0;
+      const sentCount = result.data?.sent_count ?? 0;
+      Alert.alert(
+        "تم إرسال اختبار الإشعار",
+        `الأجهزة المسجلة: ${deviceCount}\nالإشعارات المرسلة: ${sentCount}`,
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? normalizeError(error)
+          : "تأكد من تسجيل الجهاز ومن صلاحية الإشعارات.";
+      Alert.alert("تعذر الإرسال", message);
+    } finally {
+      setIsSendingTestPush(false);
+    }
+  }, [isSendingTestPush]);
 
   const menuItems = useMemo<ProfileMenuItem[]>(
     () => [
@@ -173,6 +205,18 @@ export default function ProfileScreen() {
         iconBg: Colors.purpleBg,
         onPress: () => router.push("/guide"),
       },
+      ...(__DEV__
+        ? [
+            {
+              id: "test-push",
+              label: isSendingTestPush ? "جاري إرسال الإشعار..." : "إرسال إشعار اختبار",
+              icon: BellRing,
+              iconColor: Colors.info,
+              iconBg: Colors.infoBg,
+              onPress: handleSendTestPush,
+            },
+          ]
+        : []),
       // {
       //   id: "invite",
       //   label: "دعوة الأشخاص",
@@ -190,7 +234,7 @@ export default function ProfileScreen() {
         onPress: handleLogout,
       },
     ],
-    [openAccountSheet, handleLogout, router],
+    [openAccountSheet, handleLogout, router, isSendingTestPush, handleSendTestPush],
   );
 
   const settingsButton = (
@@ -236,10 +280,11 @@ export default function ProfileScreen() {
 
           <View style={styles.profileAvatarWrap}>
             <View style={styles.profileAvatar}>
-              {teacher.profileImage ? (
+              {teacher.profileImage && !imageError ? (
                 <Image
                   source={{ uri: teacher.profileImage }}
                   style={styles.profileAvatarImg}
+                  onError={() => setImageError(true)}
                 />
               ) : teacher.isLoading ? (
                 <ActivityIndicator size="small" color={Colors.primary} />

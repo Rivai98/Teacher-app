@@ -1,6 +1,6 @@
 import { Colors } from "@/constants/colors";
-import { Maximize2, Pencil, Play, Settings2 } from "lucide-react-native";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Maximize2, Pencil, Play, Settings2, X } from "lucide-react-native";
+import { useEffect, useMemo, useState } from "react";
 import {
   Animated,
   Dimensions,
@@ -14,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 const SHEET_HEIGHT = SCREEN_HEIGHT * 0.88;
@@ -51,8 +52,11 @@ function buildInfoRows(d: AccountData) {
 }
 
 export function AccountSheet({ visible, data, onClose, onEdit }: Props) {
+  "use no memo";
+
+  const { bottom } = useSafeAreaInsets();
   const [bioExpanded, setBioExpanded] = useState(false);
-  const translateY = useRef(new Animated.Value(SHEET_HEIGHT)).current;
+  const translateY = useMemo(() => new Animated.Value(SHEET_HEIGHT), []);
 
   const infoRows = useMemo(() => buildInfoRows(data), [data]);
 
@@ -62,7 +66,7 @@ export function AccountSheet({ visible, data, onClose, onEdit }: Props) {
       duration: visible ? 300 : 240,
       useNativeDriver: true,
     }).start();
-  }, [visible]);
+  }, [visible, translateY]);
 
   const bioText = data.bio;
   const bioShort = bioText.length > 120 ? bioText.slice(0, 120) : bioText;
@@ -82,12 +86,25 @@ export function AccountSheet({ visible, data, onClose, onEdit }: Props) {
         <Pressable style={styles.backdrop} onPress={onClose} />
 
         <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
-          {/* Handle */}
           <View style={styles.handle} />
+
+          {/* Header */}
+          <View style={styles.header}>
+            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+              <X size={18} color={Colors.textSecondary} />
+            </TouchableOpacity>
+            <Text style={styles.headerTitle}>الملف الشخصي</Text>
+            <View style={{ width: 36 }} />
+          </View>
+
+          <View style={styles.dashedDivider} />
 
           <ScrollView
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[
+              styles.content,
+              { paddingBottom: bottom + 16 },
+            ]}
           >
             {/* ── نبذة تعريفية ── */}
             <Text style={styles.sectionTitle}>نبذة تعريفية</Text>
@@ -144,8 +161,6 @@ export function AccountSheet({ visible, data, onClose, onEdit }: Props) {
               <Text style={styles.editBtnText}>تعديل</Text>
               <Pencil size={18} color="#fff" />
             </TouchableOpacity>
-
-            <View style={{ height: 16 }} />
           </ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -159,13 +174,17 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0,0,0,0.45)",
   },
   sheet: {
     backgroundColor: "#fff",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 16,
     height: SHEET_HEIGHT,
     paddingTop: 12,
   },
@@ -175,7 +194,31 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: "#E0E0E0",
     alignSelf: "center",
-    marginBottom: 8,
+    marginBottom: 10,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  headerTitle: { fontSize: 16, fontFamily: "Alex_700", color: "#165072" },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dashedDivider: {
+    borderBottomWidth: 1.5,
+    borderColor: "#165072",
+    borderStyle: "dashed",
+    marginHorizontal: 16,
+    marginBottom: 20,
   },
   content: {
     paddingHorizontal: 20,
@@ -282,12 +325,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
     backgroundColor: Colors.primary,
-    borderRadius: 14,
-    paddingVertical: 15,
+    borderRadius: 50,
+    paddingVertical: 11,
   },
   editBtnText: {
     fontFamily: "Alex_700",
-    fontSize: 16,
+    fontSize: 12,
     color: "#fff",
   },
 });
