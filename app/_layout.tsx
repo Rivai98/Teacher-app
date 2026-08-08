@@ -4,6 +4,7 @@ import {
   DefaultTheme,
   Stack,
   ThemeProvider,
+  useRootNavigationState,
   useRouter,
   useSegments,
 } from "expo-router";
@@ -37,9 +38,10 @@ function warnStartup(message: string, error?: unknown) {
   console.warn(`[startup] ${message}`, error);
 }
 
-SplashScreen.preventAutoHideAsync()
-  .then(() => logStartup("native splash auto-hide prevented"))
-  .catch((error) => warnStartup("preventAutoHideAsync failed", error));
+SplashScreen.preventAutoHideAsync().catch(() => {
+  // Keep this quiet during module initialization; logging here can trigger LogBox
+  // before Expo Router has mounted its root navigator.
+});
 
 // ─── Route Guard ─────────────────────────────────────────────────────────────
 /**
@@ -52,6 +54,7 @@ function AuthGuard() {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const segments = useSegments();
+  const rootNavigationState = useRootNavigationState();
   const didInitializeAuth = useRef(false);
 
   const isAuthenticated = useSelector((s: RootState) => s.auth.isAuthenticated);
@@ -71,7 +74,7 @@ function AuthGuard() {
 
   // Redirect once we know the auth status
   useEffect(() => {
-    if (!isInitialized) return;
+    if (!isInitialized || !rootNavigationState?.key) return;
 
     const inAuthGroup = segments[0] === "(auth)";
     logStartup("route guard evaluated", {
@@ -88,7 +91,7 @@ function AuthGuard() {
       logStartup("redirecting to tabs");
       router.replace("/(tabs)");
     }
-  }, [isAuthenticated, isInitialized, segments, router]);
+  }, [isAuthenticated, isInitialized, rootNavigationState?.key, segments, router]);
 
   return null;
 }
